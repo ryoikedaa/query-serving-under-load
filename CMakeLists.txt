@@ -18,23 +18,32 @@ endif()
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(LoadRelationalQueryEngine)
 
+option(QSUL_ENABLE_TSAN "Enable ThreadSanitizer" OFF)
+
+find_package(Threads REQUIRED)
+
 function(qsul_set_warnings target)
   if(MSVC)
     target_compile_options(${target} PRIVATE /W4 /permissive-)
   else()
     target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
   endif()
+  if(QSUL_ENABLE_TSAN AND NOT MSVC)
+    target_compile_options(${target} PRIVATE -fsanitize=thread -g -O1 -fno-omit-frame-pointer)
+    target_link_options(${target} PRIVATE -fsanitize=thread)
+  endif()
 endfunction()
 
 add_library(qsul_core
   src/catalog.cpp
+  src/executor.cpp
   src/known_answer.cpp
   src/server.cpp
 )
 target_include_directories(qsul_core PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
-target_link_libraries(qsul_core PUBLIC rqe_headers)
+target_link_libraries(qsul_core PUBLIC rqe_headers Threads::Threads)
 target_compile_definitions(qsul_core PUBLIC
   "QSUL_RQE_GIT_TAG=\"${RQE_GIT_TAG}\""
 )
@@ -48,9 +57,15 @@ add_executable(qsul_known_answer tests/known_answer.cpp)
 target_link_libraries(qsul_known_answer PRIVATE qsul_core)
 qsul_set_warnings(qsul_known_answer)
 
+add_executable(qsul_executor_tests tests/executor.cpp)
+target_link_libraries(qsul_executor_tests PRIVATE qsul_core)
+qsul_set_warnings(qsul_executor_tests)
+
 enable_testing()
 add_test(NAME qsul_known_answer COMMAND qsul_known_answer)
 add_test(NAME qsul_cli_check COMMAND qsul check)
 add_test(NAME qsul_cli_demo COMMAND qsul demo)
+add_test(NAME qsul_executor COMMAND qsul_executor_tests)
 set_tests_properties(qsul_known_answer qsul_cli_check qsul_cli_demo PROPERTIES
   LABELS "qsul")
+set_tests_properties(qsul_executor PROPERTIES LABELS "qsul" TIMEOUT 30)

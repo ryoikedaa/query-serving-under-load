@@ -3,9 +3,10 @@
 C++20 / CMake demo that serves real in-memory queries through
 [relational-query-engine](https://github.com/ryoikedaa/relational-query-engine).
 
-This milestone integrates the engine, prepares fixed-seed synthetic tables, and
+This project integrates the engine, prepares fixed-seed synthetic tables, and
 exposes two query classes through a local CLI and a small in-process request API.
-It does not include a bounded executor or later load-serving work.
+A bounded executor runs those queries on a fixed worker pool. Later load-serving
+work is out of scope for the current code.
 
 ## Source revision
 
@@ -58,6 +59,15 @@ cmake --build build -j
 ctest --test-dir build -R '^qsul_' --output-on-failure
 ./build/qsul check
 ./build/qsul demo
+./build/qsul_executor_tests
+```
+
+ThreadSanitizer, where the toolchain supports it:
+
+```bash
+cmake -S . -B build-tsan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DQSUL_ENABLE_TSAN=ON
+cmake --build build-tsan -j
+./build-tsan/qsul_executor_tests
 ```
 
 Clean rebuild:
@@ -105,6 +115,42 @@ still covered by the known-answer checks. On this machine a Release demo run is
 about 1 ms for `scan` and about 15 ms for `join`, with fixture prep under 1 ms
 and excluded from those request times.
 
+## Bounded executor
+
+`qsul::BoundedExecutor` owns a fixed number of worker threads and a
+mutex-protected FIFO queue. A condition variable waits on the predicate
+`closed || !queue.empty()`. Queue capacity counts pending requests only; work
+already running does not occupy a slot. `try_submit` is nonblocking and returns
+`Accepted`, `QueueFull`, or `Shutdown`.
+
+Full-queue checks, admission, and the transition to closing all happen while
+holding the queue mutex. Query work runs after the worker releases that lock.
+
+### Ownership
+
+| Step | Request inputs | Result state |
+| --- | --- | --- |
+| Before submit | Caller | None |
+| `QueueFull` or `Shutdown` | Caller still owns the inputs; no outcome is created | None |
+| `Accepted` | Executor owns the moved task in the pending queue | Shared future / completion counter owned by the request state |
+| After dequeue | Worker owns the task; the pending slot is free | Worker owns mutable query state and the result table |
+| During execution | Shared catalog/server tables stay with the caller and must remain alive and immutable until `shutdown()` returns | Worker writes the result locally |
+| Terminal publish | Worker releases the task | Caller owns `TerminalOutcome` after `future.get()` |
+
+### Shutdown
+
+The first `shutdown()` call rejects new submissions, wakes every worker, drains
+accepted tasks, and joins the threads. Later `shutdown()` calls are no-ops. The
+destructor calls `shutdown()`.
+
+Every accepted request reaches exactly one terminal outcome, including query
+failures. A thrown task becomes `TerminalStatus::Failed`; the worker continues
+and can serve later requests. Rejected submissions never produce an outcome.
+
+Executor tests cover single-worker FIFO order, a full queue, concurrent
+producers, task failure, idle shutdown, and shutdown while work is queued. Each
+accepted query result is compared with the known fixture.
+
 ## Known-answer fixtures
 
 `qsul check` and `qsul_known_answer` compare complete row contents and duplicate
@@ -124,9 +170,10 @@ direct SQLite `SELECT payload FROM scan_t WHERE payload < 30` reference.
 
 | Path | Role |
 | --- | --- |
-| `include/qsul/` | Catalog, in-process server, known-answer fixtures |
-| `src/` | Catalog prep, request execution, CLI |
+| `include/qsul/` | Catalog, in-process server, bounded executor, known-answer fixtures |
+| `src/` | Catalog prep, request execution, executor, CLI |
 | `tests/known_answer.cpp` | Known-answer and serving checks |
+| `tests/executor.cpp` | Deterministic executor and shutdown checks |
 | `cmake/LoadRelationalQueryEngine.cmake` | Pin, fetch, and local override |
 
 ## License
