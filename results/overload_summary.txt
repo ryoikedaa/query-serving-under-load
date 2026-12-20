@@ -1,0 +1,135 @@
+Query Serving Under Load — local measurements on synthetic load
+config=measure seed=20261221
+compiler=AppleClang 21.0.0.21000334
+build_type=Release
+hardware=Darwin 27.0.0 arm64; Apple M2; ncpu=8
+workers=2
+short_queue_capacity=4
+deep_queue_capacity=64
+steady_rps=180.000 burst_rps=900.000 recovery_rps=180.000
+steady_ms=800 burst_ms=400 recovery_ms=800
+join_share=0.200
+short_latency_budget_ms=25.000
+long_latency_budget_ms=80.000
+catalog scan_rows=25000 scan_seed=20261220 join_rows=4500x4500 join_seed=20260314
+timing: e2e starts at scheduled arrival; driver_delay = submission - scheduled; queue_wait = start - submission; service = completion - start
+service includes query execution and result materialization; fixture prep and output formatting are excluded
+on_time uses scheduled-arrival e2e; rejections and failures count against the offered denominator
+policy_order:
+  trial 1: short_queue then deep_queue
+  trial 2: deep_queue then short_queue
+  trial 3: short_queue then deep_queue
+  trial 4: deep_queue then short_queue
+  trial 5: short_queue then deep_queue
+policy=short_queue queue_capacity=4 trials=5
+trial policy=short_queue index=1 queue_capacity=4
+  offered=651 accepted=462 rejected=189 failed=0 completed=462
+  rejection_rate=0.290 on_time_completed=459 on_time_completions_per_second=229.271 on_time_fraction_of_offered=0.705
+  short_e2e_from_scheduled n=362 p50_ms=2.092 p95_ms=16.963 p99_ms=20.070
+  long_e2e_from_scheduled n=100 p50_ms=18.201 p95_ms=32.605 p99_ms=33.627
+  driver_delay n=651 p50_ms=0.030 p95_ms=0.986 p99_ms=1.137
+  queue_wait n=462 p50_ms=0.018 p95_ms=15.852 p99_ms=18.441
+  generator_lateness n=651 p50_ms=0.030 p95_ms=0.986 p99_ms=1.137
+  recovery_ms=13.142
+  checksum_sink=7383
+trial policy=short_queue index=2 queue_capacity=4
+  offered=651 accepted=425 rejected=226 failed=0 completed=425
+  rejection_rate=0.347 on_time_completed=418 on_time_completions_per_second=208.788 on_time_fraction_of_offered=0.642
+  short_e2e_from_scheduled n=332 p50_ms=2.062 p95_ms=20.235 p99_ms=38.217
+  long_e2e_from_scheduled n=93 p50_ms=20.033 p95_ms=46.054 p99_ms=70.701
+  driver_delay n=651 p50_ms=0.041 p95_ms=1.026 p99_ms=1.154
+  queue_wait n=425 p50_ms=0.018 p95_ms=19.375 p99_ms=40.090
+  generator_lateness n=651 p50_ms=0.041 p95_ms=1.026 p99_ms=1.154
+  recovery_ms=11.488
+  checksum_sink=17202675450303997186
+trial policy=short_queue index=3 queue_capacity=4
+  offered=651 accepted=481 rejected=170 failed=0 completed=481
+  rejection_rate=0.261 on_time_completed=477 on_time_completions_per_second=238.250 on_time_fraction_of_offered=0.733
+  short_e2e_from_scheduled n=385 p50_ms=2.011 p95_ms=16.222 p99_ms=20.822
+  long_e2e_from_scheduled n=96 p50_ms=18.055 p95_ms=32.150 p99_ms=36.475
+  driver_delay n=651 p50_ms=0.032 p95_ms=0.973 p99_ms=1.153
+  queue_wait n=481 p50_ms=0.019 p95_ms=15.275 p99_ms=20.192
+  generator_lateness n=651 p50_ms=0.032 p95_ms=0.973 p99_ms=1.153
+  recovery_ms=9.334
+  checksum_sink=14378022041394951120
+trial policy=short_queue index=4 queue_capacity=4
+  offered=651 accepted=445 rejected=206 failed=0 completed=445
+  rejection_rate=0.316 on_time_completed=439 on_time_completions_per_second=219.316 on_time_fraction_of_offered=0.674
+  short_e2e_from_scheduled n=348 p50_ms=2.088 p95_ms=18.948 p99_ms=26.418
+  long_e2e_from_scheduled n=97 p50_ms=18.686 p95_ms=35.426 p99_ms=39.786
+  driver_delay n=651 p50_ms=0.034 p95_ms=1.024 p99_ms=1.151
+  queue_wait n=445 p50_ms=0.026 p95_ms=17.951 p99_ms=25.396
+  generator_lateness n=651 p50_ms=0.034 p95_ms=1.024 p99_ms=1.151
+  recovery_ms=7.629
+  checksum_sink=17202675450303997581
+trial policy=short_queue index=5 queue_capacity=4
+  offered=651 accepted=452 rejected=199 failed=0 completed=452
+  rejection_rate=0.306 on_time_completed=448 on_time_completions_per_second=223.780 on_time_fraction_of_offered=0.688
+  short_e2e_from_scheduled n=354 p50_ms=2.082 p95_ms=19.484 p99_ms=25.153
+  long_e2e_from_scheduled n=98 p50_ms=18.447 p95_ms=34.653 p99_ms=50.866
+  driver_delay n=651 p50_ms=0.034 p95_ms=1.110 p99_ms=3.656
+  queue_wait n=452 p50_ms=0.025 p95_ms=17.367 p99_ms=19.705
+  generator_lateness n=651 p50_ms=0.034 p95_ms=1.110 p99_ms=3.656
+  recovery_ms=7.819
+  checksum_sink=1006
+median_across_trials short_e2e p50_ms=2.082 p95_ms=18.948 p99_ms=25.153
+median_across_trials long_e2e p50_ms=18.447 p95_ms=34.653 p99_ms=39.786
+median_across_trials rejection_rate=0.306
+median_across_trials on_time_completions_per_second=223.780
+median_across_trials on_time_fraction_of_offered=0.688
+policy=deep_queue queue_capacity=64 trials=5
+trial policy=deep_queue index=1 queue_capacity=64
+  offered=651 accepted=547 rejected=104 failed=0 completed=547
+  rejection_rate=0.160 on_time_completed=269 on_time_completions_per_second=134.286 on_time_fraction_of_offered=0.413
+  short_e2e_from_scheduled n=434 p50_ms=38.172 p95_ms=154.220 p99_ms=171.380
+  long_e2e_from_scheduled n=113 p50_ms=57.701 p95_ms=162.852 p99_ms=176.321
+  driver_delay n=651 p50_ms=0.030 p95_ms=1.088 p99_ms=17.219
+  queue_wait n=547 p50_ms=34.931 p95_ms=152.807 p99_ms=169.733
+  generator_lateness n=651 p50_ms=0.030 p95_ms=1.088 p99_ms=17.219
+  recovery_ms=239.889
+  checksum_sink=17202675450304002715
+trial policy=deep_queue index=2 queue_capacity=64
+  offered=651 accepted=546 rejected=105 failed=0 completed=546
+  rejection_rate=0.161 on_time_completed=297 on_time_completions_per_second=148.345 on_time_fraction_of_offered=0.456
+  short_e2e_from_scheduled n=434 p50_ms=17.271 p95_ms=156.138 p99_ms=165.864
+  long_e2e_from_scheduled n=112 p50_ms=31.231 p95_ms=163.893 p99_ms=176.840
+  driver_delay n=651 p50_ms=0.030 p95_ms=1.039 p99_ms=1.145
+  queue_wait n=546 p50_ms=16.158 p95_ms=154.282 p99_ms=164.740
+  generator_lateness n=651 p50_ms=0.030 p95_ms=1.039 p99_ms=1.145
+  recovery_ms=239.911
+  checksum_sink=170
+trial policy=deep_queue index=3 queue_capacity=64
+  offered=651 accepted=553 rejected=98 failed=0 completed=553
+  rejection_rate=0.151 on_time_completed=297 on_time_completions_per_second=148.387 on_time_fraction_of_offered=0.456
+  short_e2e_from_scheduled n=442 p50_ms=19.137 p95_ms=157.155 p99_ms=159.720
+  long_e2e_from_scheduled n=111 p50_ms=31.698 p95_ms=164.923 p99_ms=172.281
+  driver_delay n=651 p50_ms=0.033 p95_ms=1.042 p99_ms=1.146
+  queue_wait n=553 p50_ms=16.867 p95_ms=154.972 p99_ms=158.589
+  generator_lateness n=651 p50_ms=0.033 p95_ms=1.042 p99_ms=1.146
+  recovery_ms=235.927
+  checksum_sink=17202675450304002611
+trial policy=deep_queue index=4 queue_capacity=64
+  offered=651 accepted=526 rejected=125 failed=0 completed=526
+  rejection_rate=0.192 on_time_completed=265 on_time_completions_per_second=132.361 on_time_fraction_of_offered=0.407
+  short_e2e_from_scheduled n=415 p50_ms=33.852 p95_ms=198.086 p99_ms=212.215
+  long_e2e_from_scheduled n=111 p50_ms=48.650 p95_ms=203.370 p99_ms=223.078
+  driver_delay n=651 p50_ms=0.032 p95_ms=1.144 p99_ms=1.206
+  queue_wait n=526 p50_ms=31.191 p95_ms=196.152 p99_ms=211.104
+  generator_lateness n=651 p50_ms=0.032 p95_ms=1.144 p99_ms=1.206
+  recovery_ms=357.177
+  checksum_sink=2969227800594533009
+trial policy=deep_queue index=5 queue_capacity=64
+  offered=651 accepted=557 rejected=94 failed=0 completed=557
+  rejection_rate=0.144 on_time_completed=295 on_time_completions_per_second=147.344 on_time_fraction_of_offered=0.453
+  short_e2e_from_scheduled n=446 p50_ms=24.738 p95_ms=152.058 p99_ms=156.904
+  long_e2e_from_scheduled n=111 p50_ms=34.319 p95_ms=160.829 p99_ms=165.650
+  driver_delay n=651 p50_ms=0.034 p95_ms=0.977 p99_ms=1.135
+  queue_wait n=557 p50_ms=18.445 p95_ms=149.587 p99_ms=155.647
+  generator_lateness n=651 p50_ms=0.034 p95_ms=0.977 p99_ms=1.135
+  recovery_ms=234.227
+  checksum_sink=17202675450304002794
+median_across_trials short_e2e p50_ms=24.738 p95_ms=156.138 p99_ms=165.864
+median_across_trials long_e2e p50_ms=34.319 p95_ms=163.893 p99_ms=176.321
+median_across_trials rejection_rate=0.160
+median_across_trials on_time_completions_per_second=147.344
+median_across_trials on_time_fraction_of_offered=0.453

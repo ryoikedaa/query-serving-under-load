@@ -1,0 +1,51 @@
+Query Serving Under Load — local measurements on synthetic load
+config=smoke seed=20261221
+compiler=AppleClang 21.0.0.21000334
+build_type=Release
+hardware=Darwin 27.0.0 arm64; Apple M2; ncpu=8
+workers=2
+short_queue_capacity=2
+deep_queue_capacity=16
+steady_rps=80.000 burst_rps=200.000 recovery_rps=80.000
+steady_ms=80 burst_ms=40 recovery_ms=80
+join_share=0.200
+short_latency_budget_ms=25.000
+long_latency_budget_ms=80.000
+catalog scan_rows=25000 scan_seed=20261220 join_rows=4500x4500 join_seed=20260314
+timing: e2e starts at scheduled arrival; driver_delay = submission - scheduled; queue_wait = start - submission; service = completion - start
+service includes query execution and result materialization; fixture prep and output formatting are excluded
+on_time uses scheduled-arrival e2e; rejections and failures count against the offered denominator
+policy_order:
+  trial 1: short_queue then deep_queue
+policy=short_queue queue_capacity=2 trials=1
+trial policy=short_queue index=1 queue_capacity=2
+  offered=22 accepted=20 rejected=2 failed=0 completed=20
+  rejection_rate=0.091 on_time_completed=20 on_time_completions_per_second=101.248 on_time_fraction_of_offered=0.909
+  short_e2e_from_scheduled n=14 p50_ms=3.430 p95_ms=14.422 p99_ms=14.748
+  long_e2e_from_scheduled n=6 p50_ms=23.656 p95_ms=31.974 p99_ms=32.661
+  driver_delay n=22 p50_ms=0.871 p95_ms=2.683 p99_ms=2.806
+  queue_wait n=20 p50_ms=0.018 p95_ms=13.026 p99_ms=13.128
+  generator_lateness n=22 p50_ms=0.871 p95_ms=2.683 p99_ms=2.806
+  recovery_ms=uninterpretable
+  checksum_sink=459
+median_across_trials short_e2e p50_ms=3.430 p95_ms=14.422 p99_ms=14.748
+median_across_trials long_e2e p50_ms=23.656 p95_ms=31.974 p99_ms=32.661
+median_across_trials rejection_rate=0.091
+median_across_trials on_time_completions_per_second=101.248
+median_across_trials on_time_fraction_of_offered=0.909
+policy=deep_queue queue_capacity=16 trials=1
+trial policy=deep_queue index=1 queue_capacity=16
+  offered=22 accepted=22 rejected=0 failed=0 completed=22
+  rejection_rate=0.000 on_time_completed=22 on_time_completions_per_second=111.009 on_time_fraction_of_offered=1.000
+  short_e2e_from_scheduled n=16 p50_ms=3.371 p95_ms=14.931 p99_ms=15.661
+  long_e2e_from_scheduled n=6 p50_ms=24.481 p95_ms=33.136 p99_ms=33.674
+  driver_delay n=22 p50_ms=0.902 p95_ms=2.343 p99_ms=2.775
+  queue_wait n=22 p50_ms=0.025 p95_ms=13.801 p99_ms=13.897
+  generator_lateness n=22 p50_ms=0.902 p95_ms=2.343 p99_ms=2.775
+  recovery_ms=uninterpretable
+  checksum_sink=463
+median_across_trials short_e2e p50_ms=3.371 p95_ms=14.931 p99_ms=15.661
+median_across_trials long_e2e p50_ms=24.481 p95_ms=33.136 p99_ms=33.674
+median_across_trials rejection_rate=0.000
+median_across_trials on_time_completions_per_second=111.009
+median_across_trials on_time_fraction_of_offered=1.000

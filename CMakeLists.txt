@@ -35,6 +35,7 @@ function(qsul_set_warnings target)
 endfunction()
 
 add_library(qsul_core
+  src/benchmark.cpp
   src/catalog.cpp
   src/executor.cpp
   src/known_answer.cpp
@@ -46,6 +47,8 @@ target_include_directories(qsul_core PUBLIC
 target_link_libraries(qsul_core PUBLIC rqe_headers Threads::Threads)
 target_compile_definitions(qsul_core PUBLIC
   "QSUL_RQE_GIT_TAG=\"${RQE_GIT_TAG}\""
+  "QSUL_COMPILER=\"${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}\""
+  "QSUL_BUILD_TYPE=\"${CMAKE_BUILD_TYPE}\""
 )
 qsul_set_warnings(qsul_core)
 
@@ -61,11 +64,21 @@ add_executable(qsul_executor_tests tests/executor.cpp)
 target_link_libraries(qsul_executor_tests PRIVATE qsul_core)
 qsul_set_warnings(qsul_executor_tests)
 
+add_executable(qsul_overload src/overload.cpp)
+target_link_libraries(qsul_overload PRIVATE qsul_core)
+qsul_set_warnings(qsul_overload)
+
+add_executable(qsul_benchmark_smoke tests/benchmark_smoke.cpp)
+target_link_libraries(qsul_benchmark_smoke PRIVATE qsul_core)
+qsul_set_warnings(qsul_benchmark_smoke)
+
 enable_testing()
 add_test(NAME qsul_known_answer COMMAND qsul_known_answer)
 add_test(NAME qsul_cli_check COMMAND qsul check)
 add_test(NAME qsul_cli_demo COMMAND qsul demo)
 add_test(NAME qsul_executor COMMAND qsul_executor_tests)
+add_test(NAME qsul_benchmark_smoke COMMAND qsul_benchmark_smoke)
 set_tests_properties(qsul_known_answer qsul_cli_check qsul_cli_demo PROPERTIES
   LABELS "qsul")
 set_tests_properties(qsul_executor PROPERTIES LABELS "qsul" TIMEOUT 30)
+set_tests_properties(qsul_benchmark_smoke PROPERTIES LABELS "qsul" TIMEOUT 60)

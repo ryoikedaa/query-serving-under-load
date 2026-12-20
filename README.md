@@ -5,8 +5,9 @@ C++20 / CMake demo that serves real in-memory queries through
 
 This project integrates the engine, prepares fixed-seed synthetic tables, and
 exposes two query classes through a local CLI and a small in-process request API.
-A bounded executor runs those queries on a fixed worker pool. Later load-serving
-work is out of scope for the current code.
+A bounded executor runs those queries on a fixed worker pool. An open-loop
+benchmark compares short and deep finite queues under synthetic bursty load.
+Packaging and CI are out of scope for the current code.
 
 ## Source revision
 
@@ -60,6 +61,16 @@ ctest --test-dir build -R '^qsul_' --output-on-failure
 ./build/qsul check
 ./build/qsul demo
 ./build/qsul_executor_tests
+./build/qsul_benchmark_smoke
+./build/qsul_overload --smoke
+```
+
+Reproduce the measured comparison:
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+./build/qsul_overload --measure --summary results/overload_summary.txt --raw results/overload_raw.csv
 ```
 
 ThreadSanitizer, where the toolchain supports it:
@@ -151,6 +162,54 @@ Executor tests cover single-worker FIFO order, a full queue, concurrent
 producers, task failure, idle shutdown, and shutdown while work is queued. Each
 accepted query result is compared with the known fixture.
 
+## Queue-capacity benchmark
+
+`qsul_overload` sends real scan and join requests through `BoundedExecutor`.
+The only policy difference is queue capacity: short queue `4`, deep queue `64`.
+Both policies use 2 workers, the same catalog, the same fixed-seed arrival
+schedule, and the same measurement rules.
+
+The schedule is open-loop: the generator keeps offering requests at precomputed
+steady-clock times while earlier queries run. Seed `20261221`. Mix is 20% join.
+Phases: 800 ms at 180 req/s, 400 ms at 900 req/s, then 800 ms at 180 req/s.
+
+Latency budgets were fixed from an unloaded pilot **before** the policy
+comparison: short queries `25 ms` (about 20× unloaded scan p99) and long
+queries `80 ms` (about 4.5× unloaded join p99). Those budgets leave room for
+modest queueing without treating a deep join backlog as on time.
+
+Timing boundaries, all on `steady_clock`:
+
+- scheduled arrival: precomputed offer time
+- actual submission: generator `try_submit` time
+- task start: worker dequeue
+- completion: query execution and result materialization finished
+- end-to-end latency: completion − scheduled arrival
+- driver delay / generator lateness: submission − scheduled arrival
+- queue wait: start − submission
+- service time: completion − start
+
+Fixture generation and output formatting are outside those boundaries. Each
+completed result is observed by hashing every materialized row.
+
+Reported metrics include p50/p95/p99 end-to-end latency for completed short and
+long queries, offered/accepted/rejected/failed/completed counts, on-time
+completions per second, and the fraction of **all offered** requests that met
+the budget. Rejections and failures stay in that denominator. Recovery time is
+the delay from burst end until 10 consecutive completed recovery-phase scan
+queries are on time.
+
+Each trial uses a fresh executor. Policy order alternates by trial. The
+published run keeps five trials per policy. Results are local measurements on
+synthetic load.
+
+Headline medians from `results/overload_summary.txt` on this machine:
+
+| Policy | Short-query p99 | Rejection rate | On-time completions/s | On-time fraction of offered |
+| --- | ---: | ---: | ---: | ---: |
+| short queue 4 | 25.153 ms | 0.306 | 223.780 | 0.688 |
+| deep queue 64 | 165.864 ms | 0.160 | 147.344 | 0.453 |
+
 ## Known-answer fixtures
 
 `qsul check` and `qsul_known_answer` compare complete row contents and duplicate
@@ -170,10 +229,12 @@ direct SQLite `SELECT payload FROM scan_t WHERE payload < 30` reference.
 
 | Path | Role |
 | --- | --- |
-| `include/qsul/` | Catalog, in-process server, bounded executor, known-answer fixtures |
-| `src/` | Catalog prep, request execution, executor, CLI |
+| `include/qsul/` | Catalog, in-process server, bounded executor, benchmark, known-answer fixtures |
+| `src/` | Catalog prep, request execution, executor, benchmark, CLI |
 | `tests/known_answer.cpp` | Known-answer and serving checks |
 | `tests/executor.cpp` | Deterministic executor and shutdown checks |
+| `tests/benchmark_smoke.cpp` | Smoke execution and counter accounting |
+| `results/` | Pilot notes, smoke output, and measured trial summaries/raw samples |
 | `cmake/LoadRelationalQueryEngine.cmake` | Pin, fetch, and local override |
 
 ## License

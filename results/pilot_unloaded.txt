@@ -1,0 +1,7 @@
+Unloaded service-time pilot used to set latency budgets before comparing queues.
+Release build, AppleClang 21.0.0, Apple M2, 40 serial scan queries and 40 serial join queries.
+scan_ms p50=0.894 p95=0.967 p99=1.270
+join_ms p50=14.762 p95=15.415 p99=17.471
+Chosen budgets, fixed before the policy comparison:
+  short_latency_budget_ms=25   # about 20x unloaded scan p99, enough for modest wait plus generator delay
+  long_latency_budget_ms=80    # about 4.5x unloaded join p99, enough for one join plus a short wait
