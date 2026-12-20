@@ -1,0 +1,20 @@
+# Build trees
+build/
+build-*/
+cmake-build-*/
+out/
+
+# Editor / OS
+.DS_Store
+*.swp
+*~
+.vscode/
+.idea/
+.clangd/
+compile_commands.json
+
+# Object / binary leftovers
+*.o
+*.a
+*.dylib
+*.dSYM/
